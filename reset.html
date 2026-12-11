@@ -1,3 +1,198 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Reset organiser password | Magical Secret Santa</title><style>body{font:16px system-ui,Arial;background:linear-gradient(130deg,#e9f7ef,#fff0e9);margin:0;color:#21493e}main{max-width:480px;margin:10vh auto;padding:30px;background:#fff;border:3px solid #b72e47;border-radius:18px;box-shadow:0 15px 35px #0002}h1{color:#ad2840;text-align:center}label{display:block;margin:18px 0}input{display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #999;border-radius:8px;margin-top:7px;font:inherit}button{background:#a92c42;color:white;border:0;border-radius:8px;padding:13px 18px;font:inherit;cursor:pointer}button:disabled{opacity:.6}#status{overflow-wrap:anywhere}a{color:#a92c42}</style></head><body><main><h1>🎄 Create a new password</h1><p>Set a new password for your Secret Santa organiser account.</p><form id="form" hidden><label>New password<input id="newPassword" type="password" autocomplete="new-password" minlength="12" required></label><label>Confirm new password<input id="confirmPassword" type="password" autocomplete="new-password" minlength="12" required></label><button id="submit">Save new password</button></form><p id="status" role="status">Checking your recovery link…</p><p><a href="./">Return to organiser login</a></p></main><script src="config.js"></script><script>
-(()=>{'use strict';const $=id=>document.getElementById(id),config=window.SANTA_CONFIG||{},params=new URLSearchParams(location.hash.slice(1));let token=params.get('access_token'),type=params.get('type'),error=params.get('error_description')||params.get('error');history.replaceState(null,'',location.pathname);if(error){$('status').textContent='This recovery link failed: '+error+'. Request a new recovery email.';return}if(type!=='recovery'||!token){$('status').textContent='No valid password recovery link was found. Request a fresh password recovery email.';return}if(!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(config.url)||!String(config.publishableKey).startsWith('sb_publishable_')){$('status').textContent='Website configuration is missing. Please check config.js.';return} $('form').hidden=false;$('status').textContent='Choose a password with at least 12 characters.';$('form').addEventListener('submit',async e=>{e.preventDefault();const pass=$('newPassword').value;if(pass.length<12){$('status').textContent='Use at least 12 characters.';return}if(pass!==$('confirmPassword').value){$('status').textContent='Passwords do not match.';return}$('submit').disabled=true;$('status').textContent='Saving your new password…';try{const res=await fetch(config.url.replace(/\/$/,'')+'/auth/v1/user',{method:'PUT',headers:{'Content-Type':'application/json','apikey':config.publishableKey,'Authorization':'Bearer '+token},body:JSON.stringify({password:pass})});const data=await res.json();if(!res.ok)throw Error(data.msg||data.message||data.error_description||'Recovery link expired or invalid');$('status').textContent='✅ Password updated! Return to the organiser login and sign in with your new password.';$('form').hidden=true;token=null}catch(err){$('status').textContent='Could not update password: '+err.message+'. Request a fresh recovery email if the link expired.'}finally{$('submit').disabled=false}})})();
-</script></body></html>
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Reset organiser password | Magical Secret Santa</title>
+
+<style>
+body{
+font:16px system-ui,Arial;
+background:linear-gradient(130deg,#e9f7ef,#fff0e9);
+margin:0;color:#21493e
+}
+main{
+max-width:480px;margin:10vh auto;padding:30px;
+background:#fff;border:3px solid #b72e47;
+border-radius:18px;box-shadow:0 15px 35px #0002
+}
+h1{text-align:center;color:#ad2840}
+label{display:block;margin:18px 0}
+input{
+display:block;width:100%;box-sizing:border-box;
+padding:12px;border:1px solid #999;
+border-radius:8px;margin-top:7px;font:inherit
+}
+button{
+background:#a92c42;color:white;border:0;
+border-radius:8px;padding:13px 18px;
+font:inherit;cursor:pointer
+}
+button:disabled{opacity:.6}
+#status{overflow-wrap:anywhere}
+a{color:#a92c42}
+</style>
+</head>
+
+<body>
+<main>
+<h1>🎄 Create a new password</h1>
+<p>Set a new password for your Secret Santa organiser account.</p>
+
+<form id="form" hidden>
+<label>
+New password
+<input id="newPassword" type="password"
+autocomplete="new-password" minlength="12" required>
+</label>
+
+<label>
+Confirm new password
+<input id="confirmPassword" type="password"
+autocomplete="new-password" minlength="12" required>
+</label>
+
+<button id="submit" type="submit">Save new password</button>
+</form>
+
+<p id="status" role="status">Checking your recovery link…</p>
+<p><a href="./">Return to organiser login</a></p>
+</main>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+(async function(){
+'use strict';
+
+const $ = id => document.getElementById(id);
+const config = window.SANTA_CONFIG || {};
+const status = $('status');
+const params = new URLSearchParams(location.hash.slice(1));
+const query = new URLSearchParams(location.search);
+
+function show(message){
+status.textContent = message;
+}
+
+try {
+if (!window.supabase || !config.url || !config.publishableKey) {
+throw Error('Supabase configuration or library is missing.');
+}
+
+const client = window.supabase.createClient(
+config.url,
+config.publishableKey,
+{
+auth: {
+flowType: 'pkce',
+detectSessionInUrl: false
+}
+}
+);
+
+const error = params.get('error_description') ||
+params.get('error');
+
+if (error) {
+show('Supabase rejected this recovery link: ' + error +
+'. Please request a fresh recovery email.');
+return;
+}
+
+// Support PKCE recovery links.
+const code = query.get('code');
+
+if (code) {
+const {data, error} =
+await client.auth.exchangeCodeForSession(code);
+
+if (error) throw error;
+
+if (!data.session) {
+throw Error('Recovery session could not be created.');
+}
+}
+
+// Support access-token recovery links.
+else if (params.get('access_token') &&
+params.get('refresh_token') &&
+params.get('type') === 'recovery') {
+
+const {data, error} = await client.auth.setSession({
+access_token: params.get('access_token'),
+refresh_token: params.get('refresh_token')
+});
+
+if (error) throw error;
+
+if (!data.session) {
+throw Error('Recovery session could not be created.');
+}
+}
+
+// Check whether a valid session exists.
+else {
+const {data, error} = await client.auth.getSession();
+
+if (error) throw error;
+
+if (!data.session) {
+show('No valid recovery session was found. Please request a fresh recovery email.');
+return;
+}
+}
+
+// Remove sensitive recovery information from address bar.
+history.replaceState(null, '', location.pathname);
+
+show('Recovery verified. Choose your new password.');
+$('form').hidden = false;
+
+$('form').addEventListener('submit', async function(e){
+e.preventDefault();
+
+const password = $('newPassword').value;
+const confirm = $('confirmPassword').value;
+
+if (password.length < 12) {
+show('Please use at least 12 characters.');
+return;
+}
+
+if (password !== confirm) {
+show('Your passwords do not match.');
+return;
+}
+
+$('submit').disabled = true;
+show('Saving your new password…');
+
+try {
+const {error} = await client.auth.updateUser({
+password: password
+});
+
+if (error) throw error;
+
+$('form').hidden = true;
+show('🎉 Password updated successfully! Return to organiser login and sign in using your new password.');
+
+} catch(err) {
+show('Could not update password: ' + err.message);
+$('submit').disabled = false;
+}
+});
+
+} catch(err) {
+show('Recovery error: ' + err.message +
+'. Please request a fresh recovery email.');
+}
+
+})();
+</script>
+</body>
+</html>
