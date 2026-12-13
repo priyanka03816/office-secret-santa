@@ -15,7 +15,7 @@ h1{font-size:clamp(27px,6vw,42px)}
 .box{background:#f1f8f3;padding:15px;border-radius:12px;margin:12px 0}
 input,textarea,select{font:inherit;padding:10px;border:1px solid #aaa;border-radius:8px;box-sizing:border-box;max-width:100%}
 textarea{width:100%;height:140px}
-input[type=email],input[type=password]{width:100%}
+input[type=email],input[type=password],input[type=text]{width:100%}
 label{display:block;margin:10px 0}
 button{font:inherit;background:#a92c42;color:white;border:0;border-radius:9px;padding:11px 16px;cursor:pointer;margin:5px}
 button:focus-visible,input:focus-visible{outline:3px solid #e5b652}
@@ -41,21 +41,69 @@ small{color:#62716c}
 <h1>🎄 Magical Secret Santa 🎁</h1>
 <p class="center">❄️ ✨ A little magic, a little mystery! ✨ ❄️</p>
 
+<!-- EMPLOYEE LOGIN -->
 <section id="guest" class="hidden center">
-<h2>Your Christmas surprise ✉️</h2>
-<p id="welcome">Tap the golden envelope to reveal your match!</p>
 
-<div id="envelope" class="envelope" role="button" tabindex="0" aria-label="Open your Secret Santa envelope">
+<h2>🎄 Open Your Secret Santa Envelope</h2>
+
+<p id="welcome">
+Enter your name and personal email address to discover your Secret Santa.
+</p>
+
+<div id="guestLogin" class="box">
+
+<label>Your Name
+<input
+id="guestName"
+type="text"
+placeholder="Enter your full name"
+autocomplete="name"
+>
+</label>
+
+<label>Your Personal Email Address
+<input
+id="guestEmail"
+type="email"
+placeholder="Enter your email address"
+autocomplete="email"
+>
+</label>
+
+<button id="guestLoginButton" type="button">
+🎁 Open My Envelope
+</button>
+
+</div>
+
+<!-- ENVELOPE AFTER LOGIN -->
+<div id="guestEnvelope" class="hidden">
+
+<p>Welcome! Your Christmas surprise is ready.</p>
+
+<div
+id="envelope"
+class="envelope"
+role="button"
+tabindex="0"
+aria-label="Open your Secret Santa envelope"
+>
 <div class="flap"></div>
+
 <div class="letter">
 <span>🎁 You are gifting to</span>
 <strong id="recipient">?</strong>
 </div>
+
 </div>
 
 <p>🤫 Keep your recipient a secret!</p>
+
+</div>
+
 </section>
 
+<!-- ORGANISER DASHBOARD -->
 <section id="organiser" class="hidden">
 
 <h2>🔐 Organiser Dashboard</h2>
@@ -80,23 +128,31 @@ small{color:#62716c}
 <button id="signOut">Sign out</button>
 
 <h3>1. Add employee names</h3>
-<p>One name per line. Add the full list only once.</p>
+
+<p>Enter the full employee list below. Add each employee only once. Employees will enter their own email address when they open the common link.</p>
 
 <textarea id="names" placeholder="Aarti&#10;Arvind&#10;Priyanka"></textarea>
-<button id="addPeople">Create employee invitations</button>
+
+<button id="addPeople">Add employee names</button>
 
 <div id="links" class="box">
-<small>Invitation links will appear here once, immediately after employees are created. Save them privately before closing this page.</small>
+<small>
+No individual invitation links are required. Share the same Secret Santa website link with everyone.
+</small>
 </div>
 
 <h3>2. Set restrictions</h3>
+
 <p>Select an employee, then tick everyone they cannot draw. Save each employee's restrictions separately.</p>
 
 <select id="person"></select>
+
 <div id="checks" class="box"></div>
+
 <button id="saveRestrictions">Save restrictions</button>
 
 <h3>3. Generate draw</h3>
+
 <button id="draw">Generate matches</button>
 <button id="reset">Reset matches</button>
 
