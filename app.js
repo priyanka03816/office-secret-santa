@@ -348,3 +348,39 @@ $('reset').onclick=async()=>{
     message(e.message);
   }
 };
+// ORGANISER-ONLY TEST EVENT RESET BUTTON
+
+const resetEventButton = document.createElement('button');
+
+resetEventButton.type = 'button';
+resetEventButton.textContent = '🗑️ Delete Entire Test Event';
+resetEventButton.style.backgroundColor = '#8B0000';
+
+resetEventButton.onclick = async () => {
+  const confirmation = prompt(
+    'WARNING: This permanently deletes all employees, restrictions, matches and invitation links.\n\nType DELETE MY ENTIRE SECRET SANTA EVENT to confirm:'
+  );
+
+  if (confirmation !== 'DELETE MY ENTIRE SECRET SANTA EVENT') {
+    message('Event deletion cancelled.');
+    return;
+  }
+
+  try {
+    await api('reset_event', {
+      confirm: confirmation
+    }, true);
+
+    $('links').replaceChildren();
+    $('names').value = '';
+
+    await refresh();
+
+    message('✅ Test event deleted successfully!');
+
+  } catch (error) {
+    message('Error: ' + error.message);
+  }
+};
+
+$('admin').appendChild(resetEventButton);
