@@ -295,7 +295,7 @@ $('addPeople').onclick=async()=>{
 
     await refresh();
 
-    message('SAVE ALL INVITATION LINKS NOW. They cannot be recovered from this version.');
+    message('Employees added successfully. Invitation links are saved and can be retrieved by the organiser.');
 
   }catch(e){
     message(e.message);
@@ -384,3 +384,70 @@ resetEventButton.onclick = async () => {
 };
 
 $('admin').appendChild(resetEventButton);
+
+// VIEW SAVED INVITATION LINKS BUTTON
+
+const savedLinksButton = document.createElement('button');
+
+savedLinksButton.type = 'button';
+savedLinksButton.textContent = '🎟️ View Saved Invitation Links';
+
+savedLinksButton.onclick = async () => {
+  try {
+    savedLinksButton.disabled = true;
+    message('Loading saved invitation links...');
+
+    const data = await api('get_invitations', {}, true);
+
+    const links = $('links');
+    links.replaceChildren();
+
+    for (const item of data.invitations) {
+      const row = document.createElement('p');
+      const label = document.createElement('strong');
+      const copy = document.createElement('button');
+
+      label.textContent = item.name + ': ';
+
+      if (!item.token) {
+        row.append(label, document.createTextNode(
+          'Invitation link unavailable'
+        ));
+        links.append(row);
+        continue;
+      }
+
+      const link = location.href.split('?')[0] +
+        '?invite=' + encodeURIComponent(item.token);
+
+      const a = document.createElement('a');
+      a.href = link;
+      a.textContent = 'Open invitation';
+      a.target = '_blank';
+      a.rel = 'noreferrer';
+
+      copy.textContent = 'Copy link';
+
+      copy.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(link);
+          message('Copied ' + item.name + ' invitation link');
+        } catch {
+          message('Please copy the invitation link manually');
+        }
+      };
+
+      row.append(label, a, copy);
+      links.append(row);
+    }
+
+    message('Saved invitation links loaded successfully.');
+
+  } catch (e) {
+    message('Could not load saved links: ' + e.message);
+  } finally {
+    savedLinksButton.disabled = false;
+  }
+};
+
+$('admin').appendChild(savedLinksButton);
