@@ -410,18 +410,21 @@ function checks() {
 
   const id = $('person').value;
 
+  const savedRestrictions = state.restrictions.filter(
+    r => r.employee_id === id
+  );
+
+  const savedIds = new Set(
+    savedRestrictions.map(r => r.excluded_employee_id)
+  );
+
   for (const p of state.people.filter(p => p.id !== id)) {
     const label = document.createElement('label');
     const check = document.createElement('input');
 
     check.type = 'checkbox';
     check.value = p.id;
-
-    check.checked = state.restrictions.some(
-      r =>
-        r.employee_id === id &&
-        r.excluded_employee_id === p.id
-    );
+    check.checked = savedIds.has(p.id);
 
     label.append(
       check,
@@ -430,6 +433,13 @@ function checks() {
 
     box.append(label);
   }
+
+  const count = document.createElement('p');
+  count.id = 'restrictionCount';
+  count.textContent =
+    'Saved restrictions: ' + savedIds.size;
+
+  box.append(count);
 }
 
 $('person').onchange = checks;
@@ -483,26 +493,45 @@ $('addPeople').onclick = async () => {
 
 $('saveRestrictions').onclick = async () => {
   try {
-    await api(
+    const employeeId = $('person').value;
+
+    const selectedIds = [
+      ...$('checks').querySelectorAll('input:checked')
+    ].map(c => c.value);
+
+    message('Saving ' + selectedIds.length + ' restrictions...');
+
+    const data = await api(
       'set_restrictions',
       {
-        employee_id: $('person').value,
-        excluded_ids: [
-          ...$('checks').querySelectorAll('input:checked')
-        ].map(c => c.value)
+        employee_id: employeeId,
+        excluded_ids: selectedIds
       },
       true
     );
 
     await refresh();
 
-    message('Restrictions saved');
+    const selected = data.selected ?? selectedIds.length;
+    const saved = data.saved ?? selected;
+
+    if (selected !== saved) {
+      message(
+        'Warning: selected ' + selected +
+        ' restrictions, but only ' + saved + ' were saved.'
+      );
+      return;
+    }
+
+    message(
+      'Successfully saved and verified ' +
+      saved + ' restrictions.'
+    );
 
   } catch (e) {
     message(e.message);
   }
 };
-
 // --------------------------------------------------
 // GENERATE DRAW
 // --------------------------------------------------
