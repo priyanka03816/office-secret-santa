@@ -436,9 +436,10 @@ function checks() {
 
   const count = document.createElement('p');
   count.id = 'restrictionCount';
-  count.textContent =
-    'Saved restrictions: ' + savedIds.size;
-
+ count.textContent =
+  'Saved restrictions: ' + savedIds.size +
+  ' | Total loaded: ' + state.restrictions.length +
+  ' | Selected employee ID: ' + id;
   box.append(count);
 }
 
