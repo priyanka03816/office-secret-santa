@@ -141,15 +141,39 @@ No individual invitation links are required. Share the same Secret Santa website
 </small>
 </div>
 
-<h3>2. Set restrictions</h3>
+<!-- RESTRICTIONS: HIDDEN BY DEFAULT -->
 
-<p>Select an employee, then tick everyone they cannot draw. Save each employee's restrictions separately.</p>
+<div class="box">
 
-<select id="person"></select>
+  <h3>2. Set restrictions</h3>
 
-<div id="checks" class="box"></div>
+  <button
+    id="toggleRestrictions"
+    type="button"
+    aria-expanded="false"
+    aria-controls="restrictionContent"
+  >
+    🔒 Show Restrictions
+  </button>
 
-<button id="saveRestrictions">Save restrictions</button>
+  <div id="restrictionContent" class="hidden">
+
+    <p>
+      Select an employee, then tick everyone they cannot draw.
+      Save each employee's restrictions separately.
+    </p>
+
+    <select id="person"></select>
+
+    <div id="checks" class="box"></div>
+
+    <button id="saveRestrictions">
+      Save restrictions
+    </button>
+
+  </div>
+
+</div>
 
 <h3>3. Generate draw</h3>
 
@@ -168,6 +192,22 @@ No individual invitation links are required. Share the same Secret Santa website
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="recovery-redirect.js"></script>
+  <script>
+document.addEventListener('DOMContentLoaded', function () {
+  const button = document.getElementById('toggleRestrictions');
+  const content = document.getElementById('restrictionContent');
+
+  button.addEventListener('click', function () {
+    const isHidden = content.classList.toggle('hidden');
+
+    button.textContent = isHidden
+      ? '🔒 Show Restrictions'
+      : '🔓 Hide Restrictions';
+
+    button.setAttribute('aria-expanded', String(!isHidden));
+  });
+});
+</script>
 <script src="app.js"></script>
 
 </body>
