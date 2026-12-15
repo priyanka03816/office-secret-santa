@@ -343,6 +343,7 @@ $('signOut').onclick = () => {
   message('Signed out');
 };
 
+
 // --------------------------------------------------
 // REFRESH ORGANISER DASHBOARD
 // --------------------------------------------------
@@ -371,6 +372,109 @@ async function refresh() {
   $('names').disabled = state.people.length > 0;
   $('addPeople').disabled = state.people.length > 0;
 
+  // --------------------------------------------------
+  // EMPLOYEE LINK ACTIVITY
+  // --------------------------------------------------
+
+  let activityPanel = $('employeeActivity');
+
+  if (!activityPanel) {
+    activityPanel = document.createElement('section');
+    activityPanel.id = 'employeeActivity';
+    activityPanel.style.marginTop = '25px';
+    activityPanel.style.padding = '15px';
+    activityPanel.style.border = '1px solid #ccc';
+    activityPanel.style.borderRadius = '10px';
+
+    $('admin').appendChild(activityPanel);
+  }
+
+  activityPanel.replaceChildren();
+
+  const heading = document.createElement('h2');
+  heading.textContent = 'Employee Link Activity';
+  activityPanel.appendChild(heading);
+
+  const registeredCount = state.people.filter(
+    p => p.registered_at
+  ).length;
+
+  const summary = document.createElement('p');
+  summary.textContent =
+    'Registered: ' + registeredCount +
+    ' / ' + state.people.length +
+    ' employees';
+
+  activityPanel.appendChild(summary);
+
+  const table = document.createElement('table');
+  table.style.width = '100%';
+  table.style.borderCollapse = 'collapse';
+
+  const headers = [
+    'Employee',
+    'Email',
+    'Registration',
+    'Last Seen'
+  ];
+
+  const thead = document.createElement('thead');
+  const headerRow = document.createElement('tr');
+
+  headers.forEach(label => {
+    const th = document.createElement('th');
+    th.textContent = label;
+    th.style.padding = '8px';
+    th.style.textAlign = 'left';
+    th.style.borderBottom = '1px solid #ccc';
+    headerRow.appendChild(th);
+  });
+
+  thead.appendChild(headerRow);
+  table.appendChild(thead);
+
+  const tbody = document.createElement('tbody');
+
+  function formatActivityDate(value) {
+    if (!value) return '—';
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) return '—';
+
+    return date.toLocaleString();
+  }
+
+  for (const p of state.people) {
+    const row = document.createElement('tr');
+
+    const values = [
+      p.employee_name || '—',
+      p.employee_email || '—',
+      p.registered_at
+        ? 'Registered'
+        : 'Not registered',
+      formatActivityDate(p.last_seen_at)
+    ];
+
+    values.forEach(value => {
+      const td = document.createElement('td');
+      td.textContent = value;
+      td.style.padding = '8px';
+      td.style.borderBottom = '1px solid #eee';
+      row.appendChild(td);
+    });
+
+    tbody.appendChild(row);
+  }
+
+  table.appendChild(tbody);
+  activityPanel.appendChild(table);
+
+  // --------------------------------------------------
+  // SECRET SANTA DRAW RESULTS
+  // --------------------------------------------------
+
   const results = $('results');
   results.replaceChildren();
 
@@ -397,6 +501,7 @@ async function refresh() {
     }
   }
 }
+
 
 // --------------------------------------------------
 // EMPLOYEE RESTRICTIONS
