@@ -1,4 +1,3 @@
-
 const $ = id => document.getElementById(id);
 
 const config = window.SANTA_CONFIG || {};
@@ -11,6 +10,9 @@ const GUEST_TOKEN_KEY = 'santa_guest_token';
 let accessToken = '';
 let state = null;
 let guestMatch = null;
+let guestRevealLocked = false;
+let guestRevealTimer = null;
+const GUEST_VIEWED_KEY = 'santa_guest_one_time_viewed';
 
 function message(s) {
   $('notice').textContent = s;
@@ -170,6 +172,35 @@ async function verifyEmployeeBrowser(token) {
   });
 }
 
+function showGuestLocked(name = 'Welcome back') {
+  guestRevealLocked = true;
+  guestMatch = null;
+  $('guestLogin').classList.add('hidden');
+  $('guestEnvelope').classList.remove('hidden');
+  $('welcome').textContent = name + ', your one-time reveal has already been used.';
+  $('recipient').textContent = '🔒 Your reveal is permanently locked.';
+  $('envelope').classList.remove('open');
+  $('envelope').setAttribute('aria-disabled', 'true');
+  $('envelope').style.pointerEvents = 'none';
+  $('envelope').style.opacity = '0.65';
+}
+
+function lockGuestReveal() {
+  guestRevealLocked = true;
+  guestMatch = null;
+  if (guestRevealTimer) {
+    clearTimeout(guestRevealTimer);
+    guestRevealTimer = null;
+  }
+  $('recipient').textContent = '🔒 Your 10-second reveal has ended. Permanently locked.';
+  $('envelope').classList.remove('open');
+  $('envelope').setAttribute('aria-disabled', 'true');
+  $('envelope').style.pointerEvents = 'none';
+  $('envelope').style.opacity = '0.65';
+  $('guestEnvelope').classList.remove('santa-private-blur');
+  message('Your one-time reveal is now permanently locked.');
+}
+
 function showGuestLogin() {
   $('guestLogin').classList.remove('hidden');
   $('guestEnvelope').classList.add('hidden');
@@ -182,11 +213,20 @@ function showGuestEnvelope(name) {
   $('welcome').textContent =
     'Merry Christmas, ' + name + '! Your surprise is ready.';
 
+  guestRevealLocked = false;
+  $('envelope').removeAttribute('aria-disabled');
+  $('envelope').style.pointerEvents = '';
+  $('envelope').style.opacity = '';
   $('envelope').classList.remove('open');
   $('recipient').textContent = '?';
 }
 
 async function revealGuestEnvelope() {
+  if (guestRevealLocked || localStorage.getItem(GUEST_VIEWED_KEY) === '1') {
+    lockGuestReveal();
+    return;
+  }
+
   if (guestMatch) {
     $('recipient').textContent = guestMatch.recipient;
     $('envelope').classList.add('open');
@@ -207,16 +247,23 @@ async function revealGuestEnvelope() {
     const data = await verifyEmployeeBrowser(token);
 
     guestMatch = data;
+    localStorage.setItem(GUEST_VIEWED_KEY, '1');
 
     $('welcome').textContent =
-      'Merry Christmas, ' + data.name + '!';
+      'Merry Christmas, ' + data.name + '! Your reveal will be visible for 10 seconds.';
 
     $('recipient').textContent = data.recipient;
     $('envelope').classList.add('open');
+    guestRevealTimer = setTimeout(lockGuestReveal, 10000);
 
-    message('✨ Surprise! Your Christmas mission is revealed! ✨');
+    message('✨ Your recipient is visible for 10 seconds.');
 
   } catch (e) {
+    if (e.message.toLowerCase().includes('already revealed')) {
+      localStorage.setItem(GUEST_VIEWED_KEY, '1');
+      lockGuestReveal();
+      return;
+    }
     message(e.message);
   }
 }
@@ -266,7 +313,6 @@ $('envelope').addEventListener('keydown', e => {
     revealGuestEnvelope();
   }
 });
-
 // --------------------------------------------------
 // EMPLOYEE COMMON LINK / ORGANISER PAGE
 // --------------------------------------------------
@@ -281,30 +327,12 @@ if (organiserMode) {
     const savedToken = localStorage.getItem(GUEST_TOKEN_KEY);
 
     if (savedToken) {
-      showGuestEnvelope('Welcome back');
-
-      // Verify browser access without exposing the recipient yet.
-      verifyEmployeeBrowser(savedToken)
-        .then(data => {
-          guestMatch = data;
-          $('welcome').textContent =
-            'Welcome back, ' + data.name + '! Click your envelope to reveal your recipient.';
-        })
-        .catch(e => {
-          if (
-            e.message.toLowerCase().includes('saved access has expired') ||
-            e.message.toLowerCase().includes('invalid access')
-          ) {
-            localStorage.removeItem(GUEST_TOKEN_KEY);
-            guestMatch = null;
-            showGuestLogin();
-            message('Please enter your name and email address again.');
-          } else {
-            // Keep the token if browser verification fails or the draw is not ready.
-            // Do not make the employee register again automatically.
-            message(e.message);
-          }
-        });
+      if (localStorage.getItem(GUEST_VIEWED_KEY) === '1') {
+        showGuestLocked('Welcome back');
+      } else {
+        // Do not call guest_reveal during page load. The employee must click once.
+        showGuestEnvelope('Welcome back');
+      }
     } else {
       showGuestLogin();
     }
@@ -312,6 +340,65 @@ if (organiserMode) {
     showGuestLogin();
     message('Browser storage is unavailable. Please enable browser storage to remember your login.');
   }
+}
+
+// --------------------------------------------------
+// EMPLOYEE-PAGE PRIVACY DETERRENTS
+// These discourage casual copying; they cannot block OS screenshots.
+// --------------------------------------------------
+
+if (!organiserMode) {
+  const privacyStyle = document.createElement('style');
+  privacyStyle.textContent = `
+    #guest, #guest * { -webkit-user-select: none !important; user-select: none !important; }
+    #guest input, #guest textarea { -webkit-user-select: text !important; user-select: text !important; }
+    #guestEnvelope.santa-private-blur { filter: blur(14px) !important; }
+  `;
+  document.head.appendChild(privacyStyle);
+
+  document.addEventListener('contextmenu', event => {
+    if ($('guest')?.contains(event.target)) event.preventDefault();
+  });
+  ['copy', 'cut', 'dragstart'].forEach(type => {
+    document.addEventListener(type, event => {
+      if ($('guest')?.contains(event.target)) event.preventDefault();
+    });
+  });
+  document.addEventListener('selectstart', event => {
+    if ($('guest')?.contains(event.target) && !event.target.matches('input, textarea')) {
+      event.preventDefault();
+    }
+  });
+  document.addEventListener('keydown', event => {
+    if (!$('guest')?.contains(event.target)) return;
+    const key = event.key.toLowerCase();
+    if (event.key === 'PrintScreen' || event.key === 'F12' ||
+        (event.ctrlKey && ['c', 'x', 's', 'u', 'p'].includes(key)) ||
+        (event.ctrlKey && event.shiftKey && ['i', 'j', 's'].includes(key))) {
+      event.preventDefault();
+      event.stopPropagation();
+      message('This keyboard shortcut is disabled on the employee page.');
+    }
+  }, true);
+
+  document.addEventListener('visibilitychange', () => {
+    if (!$('guestEnvelope') || $('guestEnvelope').classList.contains('hidden')) return;
+    if (document.hidden) {
+      $('guestEnvelope').classList.add('santa-private-blur');
+    } else if (!guestRevealLocked) {
+      $('guestEnvelope').classList.remove('santa-private-blur');
+    }
+  });
+  window.addEventListener('blur', () => {
+    if ($('guestEnvelope') && !$('guestEnvelope').classList.contains('hidden')) {
+      $('guestEnvelope').classList.add('santa-private-blur');
+    }
+  });
+  window.addEventListener('focus', () => {
+    if (!guestRevealLocked && $('guestEnvelope') && !$('guestEnvelope').classList.contains('hidden')) {
+      $('guestEnvelope').classList.remove('santa-private-blur');
+    }
+  });
 }
 
 // --------------------------------------------------
@@ -596,7 +683,6 @@ async function refresh() {
     }
   }
 }
-
 // --------------------------------------------------
 // EMPLOYEE RESTRICTIONS
 // --------------------------------------------------
@@ -815,4 +901,3 @@ resetEventButton.onclick = async () => {
 };
 
 $('admin').appendChild(resetEventButton);
-
